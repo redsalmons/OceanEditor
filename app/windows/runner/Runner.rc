@@ -92,10 +92,10 @@ BEGIN
             VALUE "CompanyName", "com.redsalmon" "\0"
             VALUE "FileDescription", "Adamant" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "oceandiary" "\0"
+            VALUE "InternalName", "adamant" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.redsalmon. All rights reserved." "\0"
-            VALUE "OriginalFilename", "oceandiary.exe" "\0"
-            VALUE "ProductName", "oceandiary" "\0"
+            VALUE "OriginalFilename", "adamant.exe" "\0"
+            VALUE "ProductName", "Adamant" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

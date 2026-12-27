@@ -16,7 +16,7 @@
 !endif
 
 !define APP_NAME "Adamant"
-!define APP_EXE "oceandiary.exe"
+!define APP_EXE "adamant.exe"
 !define APP_VERSION "1.0.0"
 !define APP_PUBLISHER "Redsalmon"
 
