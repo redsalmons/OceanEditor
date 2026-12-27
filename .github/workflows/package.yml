@@ -236,6 +236,22 @@ jobs:
           ./tools/build_openssl.sh all-android
           ./tools/build_openssl.sh libssl-android
           ./tools/build_curl.sh all-android
+      - name: Restore release signing key
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > app/android/app/upload-keystore.jks
+            {
+              echo "storeFile=upload-keystore.jks"
+              echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+              echo "keyAlias=$ANDROID_KEY_ALIAS"
+              echo "keyPassword=$ANDROID_KEY_PASSWORD"
+            } > app/android/key.properties
+          fi
       - name: Build release APKs (one per ABI)
         working-directory: app
         run: flutter build apk --release --split-per-abi --dart-define=OD_LICENSE_SERVER=${{ secrets.OD_LICENSE_SERVER }}
