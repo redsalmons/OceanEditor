@@ -8,6 +8,12 @@ name: Package all platforms
 #   OD_GOOGLE_CLIENT_ID     : Gmail OAuth client id (picked up by packages/oceandiary_core/src/CMakeLists.txt).
 #   OD_MS_CLIENT_ID         : Outlook OAuth client id (picked up by packages/oceandiary_core/src/CMakeLists.txt).
 #   OD_GOOGLE_CLIENT_SECRET : Google Desktop OAuth client secret (picked up by CMakeLists.txt).
+#   APPLE_CERT_P12_B64      : (optional) base64 Developer ID Application .p12 for DMG signing.
+#   APPLE_CERT_PASSWORD     : (optional) password for APPLE_CERT_P12_B64.
+#   APPLE_SIGNING_IDENTITY  : (optional) e.g. "Developer ID Application: Name (TEAMID)".
+#   APPLE_NOTARY_KEY_B64    : (optional) base64 App Store Connect AuthKey_*.p8 for notarization.
+#   APPLE_NOTARY_KEY_ID     : (optional) App Store Connect API Key ID.
+#   APPLE_NOTARY_ISSUER     : (optional) App Store Connect Issuer UUID.
 #
 # Notes per job:
 #   windows-*       : vcpkg static-md triplets (openssl/zlib/curl[openssl]) + VC runtime DLLs bundled into zip.
@@ -313,6 +319,13 @@ jobs:
     runs-on: macos-latest
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     needs: apple
+    env:
+      APPLE_CERT_P12_B64: ${{ secrets.APPLE_CERT_P12_B64 }}
+      APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_NOTARY_KEY_B64: ${{ secrets.APPLE_NOTARY_KEY_B64 }}
+      APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+      APPLE_NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -329,8 +342,38 @@ jobs:
           ditto -x -k dist/x86_64/adamant-macos.zip dist/x86_64-app/
           tools/macos_universal.sh \
             dist/arm64-app/Adamant.app dist/x86_64-app/Adamant.app dist/Adamant.app
-          ditto -c -k --keepParent dist/Adamant.app adamant-macos-universal.zip
+      - name: Import Developer ID certificate and notary key
+        if: env.APPLE_CERT_P12_B64 != ''
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASS="$(openssl rand -base64 32)"
+          CERT_PATH="$RUNNER_TEMP/cert.p12"
+          echo "$APPLE_CERT_P12_B64" | base64 --decode > "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -k "$KEYCHAIN_PATH" -P "$APPLE_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
+          rm -f "$CERT_PATH"
+          if [ -n "$APPLE_NOTARY_KEY_B64" ]; then
+            echo "$APPLE_NOTARY_KEY_B64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+            echo "NOTARY_KEY=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          fi
+          echo "CODESIGN_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
+          echo "NOTARY_KEY_ID=$APPLE_NOTARY_KEY_ID" >> "$GITHUB_ENV"
+          echo "NOTARY_ISSUER=$APPLE_NOTARY_ISSUER" >> "$GITHUB_ENV"
+          echo "TEMP_KEYCHAIN=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+      - name: Package (and sign/notarize) universal DMG
+        run: BUILT_APP="$PWD/dist/Adamant.app" ./tools/package_macos.sh --skip-build
       - uses: actions/upload-artifact@v4
         with:
           name: adamant-macos-universal
-          path: adamant-macos-universal.zip
+          path: dist/Adamant-*-macos-universal.dmg
+      - name: Clean up signing secrets
+        if: always()
+        run: |
+          if [ -n "${TEMP_KEYCHAIN:-}" ] && [ -f "$TEMP_KEYCHAIN" ]; then
+            security delete-keychain "$TEMP_KEYCHAIN" || true
+          fi
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/cert.p12"
