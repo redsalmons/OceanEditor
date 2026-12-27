@@ -188,7 +188,7 @@ jobs:
           path: app/adamant-ios-unsigned.zip
 
   android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     needs: test
     steps:
@@ -225,7 +225,7 @@ jobs:
           path: app/build/app/outputs/flutter-apk/app-*-release.apk
 
   linux-x64:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     needs: test
     steps:
