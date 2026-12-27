@@ -9,6 +9,10 @@
 #include <curl/curl.h>
 #endif
 
+#if __has_include("od_oauth_config.h")
+#include "od_oauth_config.h"
+#endif
+
 // Public client identifiers (not secrets): override from CMake with -DOD_GOOGLE_CLIENT_ID=... / -DOD_MS_CLIENT_ID=...
 #ifndef OD_GOOGLE_CLIENT_ID
 #define OD_GOOGLE_CLIENT_ID "your-google-client-id.apps.googleusercontent.com"
