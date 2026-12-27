@@ -34,7 +34,7 @@ build_one() {
   echo "[build] $name ($target)"
   rm -rf "$CACHE/build-$name"; mkdir -p "$CACHE/build-$name"
   tar -xzf "$CACHE/$TARBALL" -C "$CACHE/build-$name"
-  (cd "$src" && ./Configure "$target" "${COMMON_OPTS[@]}" --prefix="$out" --openssldir="$out/ssl" "$@" >/dev/null \
+  (cd "$src" && ./Configure "$target" "${COMMON_OPTS[@]}" --prefix="$out" --libdir=lib --openssldir="$out/ssl" "$@" >/dev/null \
      && make -j"$JOBS" build_libs >/dev/null && make install_dev >/dev/null)
   rm -rf "$CACHE/build-$name"
   rm -rf "$out/lib/pkgconfig" "$out/lib/cmake"
@@ -75,7 +75,7 @@ libssl_one() {
   echo "[libssl] $name"
   rm -rf "$CACHE/build-$name-libssl"; mkdir -p "$CACHE/build-$name-libssl"
   tar -xzf "$CACHE/$TARBALL" -C "$CACHE/build-$name-libssl"
-  (cd "$src" && ./Configure "$target" "${COMMON_OPTS[@]}" --prefix="$out" --openssldir="$out/ssl" "$@" >/dev/null \
+  (cd "$src" && ./Configure "$target" "${COMMON_OPTS[@]}" --prefix="$out" --libdir=lib --openssldir="$out/ssl" "$@" >/dev/null \
      && make -j"$JOBS" build_libs >/dev/null && make install_dev >/dev/null)
   rm -rf "$CACHE/build-$name-libssl"
   rm -rf "$out/lib/pkgconfig" "$out/lib/cmake"
