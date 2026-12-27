@@ -1,0 +1,336 @@
+name: Package all platforms
+
+# Builds distributables for every platform OceanEditor ships on.
+# Artifacts land in the run's artifacts panel, one package/archive per platform.
+#
+# Repository Secrets used at build time (never printed in logs; external fork PRs do not receive them):
+#   OD_LICENSE_SERVER       : License server base URL (passed via --dart-define).
+#   OD_GOOGLE_CLIENT_ID     : Gmail OAuth client id (picked up by packages/oceandiary_core/src/CMakeLists.txt).
+#   OD_MS_CLIENT_ID         : Outlook OAuth client id (picked up by packages/oceandiary_core/src/CMakeLists.txt).
+#   OD_GOOGLE_CLIENT_SECRET : Google Desktop OAuth client secret (picked up by CMakeLists.txt).
+#
+# Notes per job:
+#   windows-*       : vcpkg static-md triplets (openssl/zlib/curl[openssl]) + VC runtime DLLs bundled into zip.
+#   apple           : tools/build_openssl.sh + build_curl.sh produce third_party slices + xcframeworks,
+#                     then flutter build macos / flutter build ios --no-codesign.
+#   macos-universal : lipo-merges per-arch macOS .app artifacts into one universal binary (if single-arch).
+#   android         : all-android static openssl/curl under ANDROID_NDK_ROOT, then split-per-abi APK.
+#   linux-*         : static openssl/zlib/curl (everything static except libc + dbus/glib from libsecret),
+#                     then `fastforge package` emits .deb + .rpm per arch.
+#
+# See BUILD.md for full local & CI build instructions.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  OD_GOOGLE_CLIENT_ID: ${{ secrets.OD_GOOGLE_CLIENT_ID }}
+  OD_MS_CLIENT_ID: ${{ secrets.OD_MS_CLIENT_ID }}
+  OD_GOOGLE_CLIENT_SECRET: ${{ secrets.OD_GOOGLE_CLIENT_SECRET }}
+
+jobs:
+  # Gate: unit tests + static analysis run on every push to main; packaging proceeds only when green.
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.1'
+          cache: true
+      - name: Analyze
+        working-directory: app
+        run: flutter analyze
+      - name: Unit tests
+        working-directory: app
+        run: flutter test test/
+
+  windows-x64:
+    runs-on: windows-latest
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.1'
+          cache: true
+      - name: Cache vcpkg deps
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg-installed
+          key: vcpkg-x64-v2-${{ hashFiles('tools/setup_openssl_windows.ps1') }}
+      - name: Install native deps (vcpkg)
+        run: |
+          $vcpkg = "$env:RUNNER_TEMP\vcpkg"
+          if (-not (Test-Path "$vcpkg\vcpkg.exe")) {
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git $vcpkg
+            & "$vcpkg\bootstrap-vcpkg.bat" -disableMetrics
+          }
+          & "$vcpkg\vcpkg.exe" install --x-install-root="$env:RUNNER_TEMP\vcpkg-installed" openssl:x64-windows-static-md zlib:x64-windows-static-md "curl[openssl]:x64-windows-static-md"
+      - name: Build release
+        working-directory: app
+        env:
+          OPENSSL_ROOT_DIR: ${{ runner.temp }}/vcpkg-installed/x64-windows-static-md
+          ZLIB_ROOT: ${{ runner.temp }}/vcpkg-installed/x64-windows-static-md
+          CURL_ROOT: ${{ runner.temp }}/vcpkg-installed/x64-windows-static-md
+        run: flutter build windows --release --dart-define=OD_LICENSE_SERVER=${{ secrets.OD_LICENSE_SERVER }}
+      - name: Bundle with VC runtime
+        run: |
+          $rel = "app/build/windows/x64/runner/Release"
+          Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC143.CRT\*.dll" $rel -ErrorAction SilentlyContinue
+          Compress-Archive -Path "$rel/*" -DestinationPath "adamant-windows-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adamant-windows-x64
+          path: adamant-windows-x64.zip
+
+  windows-arm64:
+    # Free for public repos like OceanEditor.
+    runs-on: windows-11-arm
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter (native arm64)
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch 3.47.1 https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
+          echo "$env:RUNNER_TEMP\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Cache vcpkg deps
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg-installed
+          key: vcpkg-arm64-v2-${{ hashFiles('tools/setup_openssl_windows.ps1') }}
+      - name: Install native deps (vcpkg)
+        run: |
+          $vcpkg = "$env:RUNNER_TEMP\vcpkg"
+          if (-not (Test-Path "$vcpkg\vcpkg.exe")) {
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git $vcpkg
+            & "$vcpkg\bootstrap-vcpkg.bat" -disableMetrics
+          }
+          & "$vcpkg\vcpkg.exe" install --x-install-root="$env:RUNNER_TEMP\vcpkg-installed" openssl:arm64-windows-static-md zlib:arm64-windows-static-md "curl[openssl]:arm64-windows-static-md"
+      - name: Build release
+        working-directory: app
+        env:
+          OPENSSL_ROOT_DIR: ${{ runner.temp }}/vcpkg-installed/arm64-windows-static-md
+          ZLIB_ROOT: ${{ runner.temp }}/vcpkg-installed/arm64-windows-static-md
+          CURL_ROOT: ${{ runner.temp }}/vcpkg-installed/arm64-windows-static-md
+        run: flutter build windows --release --dart-define=OD_LICENSE_SERVER=${{ secrets.OD_LICENSE_SERVER }}
+      - name: Bundle with VC runtime
+        run: |
+          $rel = "app/build/windows/arm64/runner/Release"
+          Copy-Item "$env:VCToolsRedistDir\arm64\Microsoft.VC143.CRT\*.dll" $rel -ErrorAction SilentlyContinue
+          Compress-Archive -Path "$rel/*" -DestinationPath "adamant-windows-arm64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adamant-windows-arm64
+          path: adamant-windows-arm64.zip
+
+  apple:
+    strategy:
+      matrix:
+        runner: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.1'
+          cache: true
+      - name: Cache native deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            packages/oceandiary_core/third_party
+            packages/oceandiary_core/ios/Frameworks
+            packages/oceandiary_core/macos/Frameworks
+            tools/.cache
+          key: apple-deps-${{ hashFiles('tools/build_openssl.sh', 'tools/build_curl.sh') }}
+      - name: Build OpenSSL + curl (all Apple slices) and xcframeworks
+        run: |
+          ./tools/build_openssl.sh all-apple
+          ./tools/build_openssl.sh libssl
+          ./tools/build_openssl.sh xcframeworks
+          ./tools/build_curl.sh all-apple
+          ./tools/build_curl.sh xcframeworks
+      - name: Build macOS release
+        working-directory: app
+        run: flutter build macos --release --dart-define=OD_LICENSE_SERVER=${{ secrets.OD_LICENSE_SERVER }}
+      - name: Build iOS release (unsigned)
+        if: matrix.runner == 'macos-latest'
+        working-directory: app
+        run: flutter build ios --release --no-codesign --dart-define=OD_LICENSE_SERVER=${{ secrets.OD_LICENSE_SERVER }}
+      - name: Zip bundles
+        working-directory: app
+        run: |
+          ditto -c -k --keepParent "build/macos/Build/Products/Release/Adamant.app" adamant-macos.zip
+          if [ "${{ matrix.runner }}" = "macos-latest" ]; then ditto -c -k --keepParent "build/ios/iphoneos/Runner.app" adamant-ios-unsigned.zip; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adamant-macos-${{ runner.arch == 'ARM64' && 'arm64' || 'x86_64' }}
+          path: app/adamant-macos.zip
+      - uses: actions/upload-artifact@v4
+        if: matrix.runner == 'macos-latest'
+        with:
+          name: adamant-ios-unsigned
+          path: app/adamant-ios-unsigned.zip
+
+  android:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.1'
+          cache: true
+      - name: Cache native deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            packages/oceandiary_core/third_party
+            tools/.cache
+          key: android-deps-${{ hashFiles('tools/build_openssl.sh', 'tools/build_curl.sh') }}
+      - name: Build OpenSSL + curl (all Android ABIs)
+        env:
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          ./tools/build_openssl.sh all-android
+          ./tools/build_openssl.sh libssl-android
+          ./tools/build_curl.sh all-android
+      - name: Build release APKs (one per ABI)
+        working-directory: app
+        run: flutter build apk --release --split-per-abi --dart-define=OD_LICENSE_SERVER=${{ secrets.OD_LICENSE_SERVER }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adamant-android
+          path: app/build/app/outputs/flutter-apk/app-*-release.apk
+
+  linux-x64:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.1'
+          cache: true
+      - name: Install system deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config build-essential \
+            libgtk-3-dev liblzma-dev libsecret-1-dev rpm patchelf dpkg-dev
+      - name: Cache native deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            packages/oceandiary_core/third_party
+            tools/.cache
+          key: linux-x64-deps-${{ hashFiles('tools/build_openssl.sh', 'tools/build_curl.sh', 'tools/build_zlib.sh') }}
+      - name: Build OpenSSL + zlib + curl (linux-x86_64)
+        run: |
+          ./tools/build_openssl.sh linux-x86_64
+          ./tools/build_openssl.sh libssl-linux-x86_64
+          ./tools/build_curl.sh linux-x86_64
+      - name: Package deb + rpm
+        working-directory: app
+        run: |
+          flutter pub get
+          dart pub global activate fastforge
+          export PATH="$PATH:$HOME/.pub-cache/bin"
+          fastforge package --platform linux --targets deb,rpm --build-dart-define OD_LICENSE_SERVER=${{ secrets.OD_LICENSE_SERVER }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adamant-linux-x86_64
+          path: |
+            app/dist/*.deb
+            app/dist/*.rpm
+
+  linux-arm64:
+    # Free for public repos like OceanEditor.
+    runs-on: ubuntu-24.04-arm
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      # flutter-action has no arm64 Linux manifest entry; clone natively like windows-arm64.
+      - name: Install Flutter (native arm64)
+        run: |
+          git clone --depth 1 --branch 3.47.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Install system deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config build-essential \
+            libgtk-3-dev liblzma-dev libsecret-1-dev rpm patchelf dpkg-dev
+      - name: Cache native deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            packages/oceandiary_core/third_party
+            tools/.cache
+          key: linux-arm64-deps-${{ hashFiles('tools/build_openssl.sh', 'tools/build_curl.sh', 'tools/build_zlib.sh') }}
+      - name: Build OpenSSL + zlib + curl (linux-arm64)
+        run: |
+          ./tools/build_openssl.sh linux-arm64
+          ./tools/build_openssl.sh libssl-linux-arm64
+          ./tools/build_curl.sh linux-arm64
+      - name: Package deb + rpm
+        working-directory: app
+        run: |
+          flutter pub get
+          dart pub global activate fastforge
+          export PATH="$PATH:$HOME/.pub-cache/bin"
+          fastforge package --platform linux --targets deb,rpm --build-dart-define OD_LICENSE_SERVER=${{ secrets.OD_LICENSE_SERVER }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adamant-linux-arm64
+          path: |
+            app/dist/*.deb
+            app/dist/*.rpm
+
+  macos-universal:
+    runs-on: macos-latest
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: apple
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: adamant-macos-arm64
+          path: dist/arm64
+      - uses: actions/download-artifact@v4
+        with:
+          name: adamant-macos-x86_64
+          path: dist/x86_64
+      - name: Merge into universal .app
+        run: |
+          ditto -x -k dist/arm64/adamant-macos.zip dist/arm64-app/
+          ditto -x -k dist/x86_64/adamant-macos.zip dist/x86_64-app/
+          tools/macos_universal.sh \
+            dist/arm64-app/Adamant.app dist/x86_64-app/Adamant.app dist/Adamant.app
+          ditto -c -k --keepParent dist/Adamant.app adamant-macos-universal.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adamant-macos-universal
+          path: adamant-macos-universal.zip
