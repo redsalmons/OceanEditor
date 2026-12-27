@@ -41,7 +41,7 @@ build_one() {
   # libssl.a is kept too: tools/build_curl.sh links libcurl against OpenSSL::SSL + OpenSSL::Crypto.
 }
 
-build_linux() { build_one "linux-$1" "linux-$2"; }
+build_linux() { build_one "linux-$1" "$2"; }
 
 build_macos() {
   build_one macos-arm64 darwin64-arm64-cc -mmacosx-version-min=11.0
