@@ -3,7 +3,7 @@
 ;   makensis /DSRCDIR=<bundle dir> /DARCH=x64 /DOUT=<out.exe> setup.nsi
 ; Example:
 ;   makensis /DSRCDIR=..\build\windows\x64\runner\Release /DARCH=x64 ^
-;     /DOUT=..\..\dist\AdamantSetup-windows-x64.exe setup.nsi
+;     /DOUT=..\..\dist\adamant-setup-windows-x64.exe setup.nsi
 
 !ifndef SRCDIR
   !error "SRCDIR not defined (bundle directory to package)"
@@ -29,8 +29,8 @@ InstallDir "$LOCALAPPDATA\Programs\${APP_NAME}"
 
 ; MUI2 overrides Icon/UninstallIcon with its own defaults ??must set MUI_ICON
 ; /MUI_UNICON before the include instead.
-!define MUI_ICON "..\windows\runner\resources\app_icon.ico"
-!define MUI_UNICON "..\windows\runner\resources\app_icon.ico"
+!define MUI_ICON "${__FILEDIR__}\..\windows\runner\resources\app_icon.ico"
+!define MUI_UNICON "${__FILEDIR__}\..\windows\runner\resources\app_icon.ico"
 !include "MUI2.nsh"
 
 !define MUI_ABORTWARNING

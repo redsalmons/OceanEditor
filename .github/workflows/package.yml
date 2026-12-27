@@ -89,15 +89,19 @@ jobs:
           ZLIB_ROOT: ${{ runner.temp }}/vcpkg-installed/x64-windows-static-md
           CURL_ROOT: ${{ runner.temp }}/vcpkg-installed/x64-windows-static-md
         run: flutter build windows --release --dart-define=OD_LICENSE_SERVER=${{ secrets.OD_LICENSE_SERVER }}
-      - name: Bundle with VC runtime
+      - name: Bundle with VC runtime and build NSIS installer
         run: |
+          choco install nsis --no-progress -y
           $rel = "app/build/windows/x64/runner/Release"
           Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC143.CRT\*.dll" $rel -ErrorAction SilentlyContinue
-          Compress-Archive -Path "$rel/*" -DestinationPath "adamant-windows-x64.zip"
+          New-Item -ItemType Directory -Force "app/dist" | Out-Null
+          & "C:\Program Files (x86)\NSIS\makensis.exe" `
+            "/DSRCDIR=$rel" "/DARCH=x64" "/DOUT=app/dist/adamant-setup-windows-x64.exe" `
+            "app/installer/setup.nsi"
       - uses: actions/upload-artifact@v4
         with:
           name: adamant-windows-x64
-          path: adamant-windows-x64.zip
+          path: app/dist/adamant-setup-windows-x64.exe
 
   windows-arm64:
     # Free for public repos like OceanEditor.
@@ -131,15 +135,19 @@ jobs:
           ZLIB_ROOT: ${{ runner.temp }}/vcpkg-installed/arm64-windows-static-md
           CURL_ROOT: ${{ runner.temp }}/vcpkg-installed/arm64-windows-static-md
         run: flutter build windows --release --dart-define=OD_LICENSE_SERVER=${{ secrets.OD_LICENSE_SERVER }}
-      - name: Bundle with VC runtime
+      - name: Bundle with VC runtime and build NSIS installer
         run: |
+          choco install nsis --no-progress -y
           $rel = "app/build/windows/arm64/runner/Release"
           Copy-Item "$env:VCToolsRedistDir\arm64\Microsoft.VC143.CRT\*.dll" $rel -ErrorAction SilentlyContinue
-          Compress-Archive -Path "$rel/*" -DestinationPath "adamant-windows-arm64.zip"
+          New-Item -ItemType Directory -Force "app/dist" | Out-Null
+          & "C:\Program Files (x86)\NSIS\makensis.exe" `
+            "/DSRCDIR=$rel" "/DARCH=arm64" "/DOUT=app/dist/adamant-setup-windows-arm64.exe" `
+            "app/installer/setup.nsi"
       - uses: actions/upload-artifact@v4
         with:
           name: adamant-windows-arm64
-          path: adamant-windows-arm64.zip
+          path: app/dist/adamant-setup-windows-arm64.exe
 
   apple:
     strategy:
