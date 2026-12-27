@@ -1,0 +1,24 @@
+icon: macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_1024.png
+summary: Adamant Journal - private, local-first encrypted diary
+group: Applications/Office
+vendor: redsalmons
+packager: redsalmons
+packager_email: yangbo_588@outlook.com
+license: LicenseRef-Adamant-Proprietary
+url: https://github.com/redsalmons/OceanDiary
+
+display_name: Adamant Journal
+
+keywords:
+  - diary
+  - journal
+  - notes
+  - encrypted
+
+generic_name: Diary Application
+
+categories:
+  - Office
+  - Utility
+
+startup_notify: true

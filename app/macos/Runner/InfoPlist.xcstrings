@@ -1,0 +1,14 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "CFBundleDisplayName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Adamant" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "洛书" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "洛書" } }
+      }
+    }
+  },
+  "version": "1.0"
+}

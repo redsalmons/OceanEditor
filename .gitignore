@@ -1,0 +1,10 @@
+tools/.cache/
+packages/oceandiary_core/third_party/openssl/
+packages/oceandiary_core/third_party/curl/
+packages/oceandiary_core/ios/Frameworks/
+packages/oceandiary_core/macos/Frameworks/
+build/
+.dart_tool/
+packages/oceandiary_core/android/.cxx/
+dist/
+packages/oceandiary_core/third_party/zlib/

@@ -1,0 +1,19 @@
+display_name: Adamant Journal
+package_name: adamant
+maintainer:
+  name: redsalmons
+  email: yangbo_588@outlook.com
+priority: optional
+section: x11
+installed_size: 6604
+essential: false
+icon: macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_1024.png
+keywords:
+  - diary
+  - journal
+  - notes
+  - encrypted
+categories:
+  - Office
+  - Utility
+startup_notify: true

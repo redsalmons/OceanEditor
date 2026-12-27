@@ -1,0 +1,22 @@
+PODS:
+  - Flutter (1.0.0)
+  - oceandiary_core (0.1.0):
+    - Flutter
+
+DEPENDENCIES:
+  - Flutter (from `Flutter`)
+  - oceandiary_core (from `.symlinks/plugins/oceandiary_core/ios`)
+
+EXTERNAL SOURCES:
+  Flutter:
+    :path: Flutter
+  oceandiary_core:
+    :path: ".symlinks/plugins/oceandiary_core/ios"
+
+SPEC CHECKSUMS:
+  Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
+  oceandiary_core: f67e9778238c14111836dabaa06942a05b237651
+
+PODFILE CHECKSUM: 8b38c70b5e361501f1c5b0f1a98c68da57d27625
+
+COCOAPODS: 1.17.0
