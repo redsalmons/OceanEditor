@@ -92,12 +92,15 @@ jobs:
       - name: Bundle with VC runtime and build NSIS installer
         run: |
           choco install nsis --no-progress -y
-          $rel = "app/build/windows/x64/runner/Release"
+          $rel = (Resolve-Path "app/build/windows/x64/runner/Release").Path
           Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC143.CRT\*.dll" $rel -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force "app/dist" | Out-Null
+          $out = (Resolve-Path "app/dist").Path + "\adamant-setup-windows-x64.exe"
+          Push-Location "app/installer"
           & "C:\Program Files (x86)\NSIS\makensis.exe" `
-            "/DSRCDIR=$rel" "/DARCH=x64" "/DOUT=app/dist/adamant-setup-windows-x64.exe" `
-            "app/installer/setup.nsi"
+            "/DSRCDIR=$rel" "/DARCH=x64" "/DOUT=$out" `
+            "setup.nsi"
+          Pop-Location
       - uses: actions/upload-artifact@v4
         with:
           name: adamant-windows-x64
@@ -138,12 +141,15 @@ jobs:
       - name: Bundle with VC runtime and build NSIS installer
         run: |
           choco install nsis --no-progress -y
-          $rel = "app/build/windows/arm64/runner/Release"
+          $rel = (Resolve-Path "app/build/windows/arm64/runner/Release").Path
           Copy-Item "$env:VCToolsRedistDir\arm64\Microsoft.VC143.CRT\*.dll" $rel -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force "app/dist" | Out-Null
+          $out = (Resolve-Path "app/dist").Path + "\adamant-setup-windows-arm64.exe"
+          Push-Location "app/installer"
           & "C:\Program Files (x86)\NSIS\makensis.exe" `
-            "/DSRCDIR=$rel" "/DARCH=arm64" "/DOUT=app/dist/adamant-setup-windows-arm64.exe" `
-            "app/installer/setup.nsi"
+            "/DSRCDIR=$rel" "/DARCH=arm64" "/DOUT=$out" `
+            "setup.nsi"
+          Pop-Location
       - uses: actions/upload-artifact@v4
         with:
           name: adamant-windows-arm64
