@@ -9,7 +9,7 @@ import 'package:oceandiary/ui/upgrade_page.dart';
 
 /// Temporary entrypoint for capturing the App Review screenshot of the Pro IAP:
 /// renders [UpgradePage] alone with a non-initialized controller (no native core).
-/// Run: flutter run -d <simulator> -t test/upgrade_shot_main.dart
+/// Run: `flutter run -d DEVICE -t test/upgrade_shot_main.dart`
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   S.lang = S.resolveLang(const Locale('en'));
