@@ -530,7 +530,7 @@ class AppController extends ChangeNotifier {
       _linkSub = _appLinks.uriLinkStream.listen(_onDeepLink, onError: (_) {});
       _appLinks.getInitialLink().then((Uri? u) {
         if (u != null) _onDeepLink(u);
-      });
+      }, onError: (_) {});
     } catch (_) {}
     _registerScheme();
   }
