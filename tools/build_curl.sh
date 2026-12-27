@@ -88,6 +88,7 @@ apple_cmake() {  # <sdk> <min> <arch> <name> <openssl-dir> [extra...]
 build_linux() {
   cmake_build "linux-$1" "$OPENSSL_ROOT/linux-$1" \
     -DCMAKE_SYSTEM_NAME=Linux \
+    -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
     -DOPENSSL_INCLUDE_DIR="$OPENSSL_ROOT/linux-$1/include" \
     -DOPENSSL_SSL_LIBRARY="$OPENSSL_ROOT/linux-$1/lib/libssl.a" \
     -DOPENSSL_CRYPTO_LIBRARY="$OPENSSL_ROOT/linux-$1/lib/libcrypto.a" \

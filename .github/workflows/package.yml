@@ -263,8 +263,8 @@ jobs:
         with:
           name: adamant-linux-x86_64
           path: |
-            app/dist/*.deb
-            app/dist/*.rpm
+            app/dist/**/*.deb
+            app/dist/**/*.rpm
 
   linux-arm64:
     # Free for public repos like OceanEditor.
@@ -306,8 +306,8 @@ jobs:
         with:
           name: adamant-linux-arm64
           path: |
-            app/dist/*.deb
-            app/dist/*.rpm
+            app/dist/**/*.deb
+            app/dist/**/*.rpm
 
   macos-universal:
     runs-on: macos-latest
