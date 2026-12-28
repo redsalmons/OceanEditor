@@ -8,3 +8,4 @@ build/
 packages/oceandiary_core/android/.cxx/
 dist/
 packages/oceandiary_core/third_party/zlib/
+docs2/
